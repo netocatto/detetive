@@ -95,6 +95,8 @@
     var v = null, s = Sessao.curto(c), u = new URL('celular.html?sala=' + c, location.href).href, q = qrcode(0, 'M'); q.addData(u); q.make(); $('qr').innerHTML = q.createSvgTag({ cellSize: 4, margin: 0, scalable: true }); $('cod').textContent = $('cod2').textContent = s;
     try { v = JSON.parse(sessionStorage.getItem('sh_tv')); } catch (e) { } if (v && v.cod === c && Date.now() - v.em < 3 * 3600e3) { E = v; if (E.P) antes = E.P.n; E.js.forEach(function (j) { if (!j.bot) presenca(j.u, false); }); } desde = Date.now(); window.__joinURL = u; desenha();
   } });
+  // a TV pode ter guardado uma página antiga: na sala de espera, confere a versão publicada e recarrega uma vez
+  var VERSAO = '5'; function confere() { var x = new XMLHttpRequest(); x.open('GET', 'versao.txt?' + Date.now()); x.onload = function () { var n = x.responseText.trim(); if (x.status !== 200 || !/^\d+$/.test(n) || +n <= +VERSAO || E.et !== 'sala' || new URLSearchParams(location.search).get('v') === n) return; location.replace('?v=' + n); }; x.send(); } confere(); setInterval(function () { if (E.et === 'sala') confere(); }, 60000);
   window.__sa = { E: function () { return E; }, T: T, muda: mudou }; $('menu').onclick = menu; $('liga').onclick = function () { setTimeout(aviso, 300); }; $('menu').focus(); desenha();
   T.abre().catch(function (e) { $('txt').textContent = 'Não consegui abrir a sala. Confira a internet e recarregue a página.'; console.warn(e); });
 })();
