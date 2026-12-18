@@ -1,13 +1,14 @@
 (function () {
   var R = REG, $ = function (i) { return document.getElementById(i); }, VEL = window.__veloz || 1, AUSENTE = 15000 / VEL, LENTO = 50000 / VEL;
   // E sobrevive a um recarregar da TV. js = { u, b, nm, w vitórias, on, req, joga }
-  var E = { et: 'sala', js: [], P: null, v: 'hotel', curta: false, em: 0 }, desde = Date.now(), some = {}, saindo = false, T, antes = 0, vistoN = 0, pinos = {}, passeio = 0, feito = '';
+  var E = { et: 'sala', js: [], P: null, v: 'hotel', curta: false, nivel: 0, em: 0 }, desde = Date.now(), some = {}, saindo = false, T, antes = 0, vistoN = 0, pinos = {}, passeio = 0, feito = '';
   function guarda() { E.em = Date.now(); E.cod = T.cod; try { sessionStorage.setItem('sh_tv', JSON.stringify(E)); } catch (e) { } }
   function acha(u) { return E.js.filter(function (j) { return j.u === u; })[0]; }
   function nome(u) { var j = acha(u); return j ? j.nm : '?'; }
   function bon(u) { var j = acha(u); return j ? j.b : 'c0'; }
   function ativos() { return E.js.filter(function (j) { return j.on; }); }
-  function adm() { return ativos()[0] || E.js[0]; }
+  function humanos() { return E.js.filter(function (j) { return j.on && !j.bot; }); }
+  function adm() { return humanos()[0] || E.js.filter(function (j) { return !j.bot; })[0]; }
   function na(u) { return E.P && E.P.ids.indexOf(u) >= 0; }
   function lento() { return E.et === 'jogo' && !!R.espera(E.P) && Date.now() - desde > LENTO; }
   function nc(c) { return R.nome(E.P.v, c); }
@@ -17,7 +18,7 @@
   }
   // ---------- o que cada celular vê: só as cartas daquela pessoa e o que é público
   function visao(j) {
-    var P = E.P, a = adm() === j, u = j.u, v = { req: j.req, e: E.et, adm: a, quem: adm() ? adm().nm : '', b: j.b, nm: j.nm, som: SOM.on ? 1 : 0, on: ativos().length, v: E.v, curta: E.curta ? 1 : 0 };
+    var P = E.P, a = adm() === j, u = j.u, v = { req: j.req, e: E.et, adm: a, quem: adm() ? adm().nm : '', b: j.b, nm: j.nm, som: SOM.on ? 1 : 0, on: ativos().length, v: E.v, curta: E.curta ? 1 : 0, robos: E.js.filter(function (x) { return x.bot; }).length, nivel: E.nivel || 0 };
     if (E.et === 'sala' || !P) return v; v.v = P.v; v.curta = P.curta ? 1 : 0; v.joga = na(u); v.n = P.n; v.f = P.f; v.vez = nome(R.da_vez(P)); v.msg = msgTV(); v.gente = P.ids.map(function (x) { return [bon(x), nome(x), P.maos[x].length, P.fora[x] ? 1 : 0]; });
     var ix = function (x) { return P.ids.indexOf(x); }; if (E.et === 'fim') { v.venc = nome(P.fim.u); v.eu = P.fim.u === u; v.sol = P.sol; v.sobrou = P.fim.t === 'sobrou'; }
     if (a && lento()) v.lento = nome(R.espera(P)); if (!v.joga) return v;
@@ -26,16 +27,23 @@
     if (P.palp && P.f !== 'rola') { v.palp = { u: ix(P.palp.u), c: P.palp.c, quem: P.palp.quem ? ix(P.palp.quem) : -1 }; if (P.f === 'resposta' && P.palp.quem === u) { v.tenho = R.tem(P, u); v.ja = v.tenho.filter(function (c) { return P.vistas[P.palp.u].some(function (x) { return x[0] === c; }); }); } if (v.minha && P.f === 'livre' && P.palp.carta !== undefined) v.palp.carta = P.palp.carta; }
     return v;
   }
-  function manda() { E.js.forEach(function (j) { if (j.on) T.envia(j.u, visao(j)); }); }
+  function manda() { E.js.forEach(function (j) { if (j.on && !j.bot) T.envia(j.u, visao(j)); }); }
   function mudou() { if (E.P && E.P.n !== antes) { antes = E.P.n; desde = Date.now(); } if (E.P && E.P.f === 'fim' && E.et === 'jogo') { E.et = 'fim'; var g = acha(E.P.fim.u); if (g) g.w = (g.w || 0) + 1; } guarda(); desenha(); manda(); }
 
   // ---------- entrada e mensagens
   function entra(u, b) {
     var j = acha(u), nm = Sessao.limpaNome(b.nm) || 'Jogador', oc = E.js.filter(function (x) { return x.u !== u; }), erro = '';
+    if (!j && E.et !== 'jogo' && E.js.length >= R.MAX) { var ub = E.js.filter(function (x) { return x.bot; }).pop(); if (ub) { E.js.splice(E.js.indexOf(ub), 1); oc = oc.filter(function (x) { return x !== ub; }); } }
     if (!j && E.js.length >= R.MAX) erro = 'A sala já tem ' + R.MAX + ' pessoas.'; else if (oc.some(function (x) { return x.nm.toLowerCase() === nm.toLowerCase(); })) erro = 'Já tem alguém com o nome ' + nm + '. Escolha outro.';
     if (erro) return T.envia(u, { req: b.req, erro: erro }, true);
-    var livre = function (x) { return !oc.some(function (o) { return o.b === x; }); }, bo = CORES.map(function (x) { return x[0]; }); if (!livre(b.b) || bo.indexOf(b.b) < 0) b.b = bo.filter(livre)[0];
-    if (!j) { j = { u: u, w: 0 }; E.js.push(j); } j.b = b.b; j.nm = nm; j.req = b.req; j.on = true; clearTimeout(some[u]); Sessao.ordem(u); E.js.sort(function (a, c) { return Sessao.ordem(a.u) - Sessao.ordem(c.u); }); mudou();
+    var livre = function (x) { return !oc.some(function (o) { return o.b === x; }); }, bo = CORES.map(function (x) { return x[0]; }); var rb = E.et !== 'jogo' && oc.filter(function (o) { return o.bot && o.b === b.b; })[0]; if (rb) { rb.b = ''; rb.b = bo.filter(function (x) { return x !== b.b && livre(x); })[0]; }       // a pessoa escolhe a cor antes do robô
+    if (!livre(b.b) || bo.indexOf(b.b) < 0) b.b = bo.filter(livre)[0];
+    if (!j) { j = { u: u, w: 0 }; E.js.push(j); } j.b = b.b; j.nm = nm; j.req = b.req; j.on = true; clearTimeout(some[u]); Sessao.ordem(u); ordena(); mudou();
+  }
+  function ordena() { var g = E.js.filter(function (j) { return !j.bot; }).sort(function (a, c) { return Sessao.ordem(a.u) - Sessao.ordem(c.u); }); E.js = g.concat(E.js.filter(function (j) { return j.bot; })); }
+  function robos(n) {
+    var r = E.js.filter(function (j) { return j.bot; }), g = E.js.length - r.length; n = Math.max(0, Math.min(Math.floor(+n) || 0, R.MAX - g, BOT.NOMES.length)); while (r.length > n) { var x = r.pop(); E.js.splice(E.js.indexOf(x), 1); }
+    while (r.length < n) { var us = E.js.map(function (j) { return j.b; }), nm = BOT.NOMES.filter(function (q) { return !E.js.some(function (j) { return j.nm.toLowerCase() === q.toLowerCase(); }); })[0], co = CORES.map(function (c) { return c[0]; }).filter(function (c) { return us.indexOf(c) < 0; })[0]; if (!nm || !co) break; x = { u: 'bot-' + co + '-' + Date.now().toString(36), bot: 1, b: co, nm: nm, on: true, w: 0 }; E.js.push(x); r.push(x); }
   }
   function presenca(u, sim) { var j = acha(u); if (!j) return; clearTimeout(some[u]); if (!sim) some[u] = setTimeout(function () { j.on = false; if (E.et === 'sala' || !na(u)) E.js = E.js.filter(function (x) { return x !== j; }); mudou(); }, 4000); }
   function sala() { E.js = ativos(); E.et = 'sala'; E.P = null; antes = vistoN = 0; }
@@ -44,13 +52,13 @@
   function msg(u, b) {
     if (b.a === 'entra') return entra(u, b); var j = acha(u), a = j && adm() === j, P = E.P, jg = P && E.et === 'jogo' && na(u) && b.n === P.n; if (!j) return;       // n: toque repetido ou atrasado não vale
     if (b.a === 'rola' && jg) { if (!R.rola(P, u)) return; } else if (b.a === 'secreta' && jg) { if (!R.secreta(P, u)) return; } else if (b.a === 'anda' && jg) { if (!R.anda(P, u, b.d)) return; } else if (b.a === 'palpite' && jg) { if (!R.palpite(P, u, b.c[0], b.c[1])) return; } else if (b.a === 'mostra' && jg) { if (!R.mostra(P, u, b.c)) return; } else if (b.a === 'termina' && jg) { if (!R.termina(P, u)) return; } else if (b.a === 'acusa' && jg) { if (!R.acusa(P, u, b.c)) return; }
-    else if (!a) return; else if (b.a === 'porele' && lento() && b.n === P.n) R.sozinho(P); else if (b.a === 'comeca' && E.et !== 'jogo') comeca(); else if (b.a === 'v' && E.et !== 'jogo' && CASOS[b.v]) { E.v = b.v; if (E.et === 'fim') sala(); } else if (b.a === 'curta' && E.et !== 'jogo') E.curta = !!b.v; else if (b.a === 'som') SOM.troca(!SOM.on); else if (b.a === 'para') sala(); else if (b.a === 'menu') return menu(); else return; mudou();
+    else if (!a) return; else if (b.a === 'porele' && lento() && b.n === P.n) R.sozinho(P); else if (b.a === 'comeca' && E.et !== 'jogo') comeca(); else if (b.a === 'v' && E.et !== 'jogo' && CASOS[b.v]) { E.v = b.v; if (E.et === 'fim') sala(); } else if (b.a === 'curta' && E.et !== 'jogo') E.curta = !!b.v; else if (b.a === 'robos' && E.et === 'sala') robos(b.v); else if (b.a === 'nivel' && E.et !== 'jogo') E.nivel = b.v ? 1 : 0; else if (b.a === 'som') SOM.troca(!SOM.on); else if (b.a === 'para') sala(); else if (b.a === 'menu') return menu(); else return; mudou();
   }
   // a TV faz as perguntas em ordem, uma por vez, e joga por quem sumiu
   setInterval(function () {
     aviso(); if (!T.cod || E.et !== 'jogo') return; var P = E.P, d = Date.now() - desde, w = R.espera(P);
     if (P.f === 'pergunta') { if (d > (P.ult.t === 'palpite' ? 2400 : 1100) / VEL) { R.pergunta(P); mudou(); } return; }
-    if (w && ativos().length) { var j = acha(w); if (j && !j.on && d > AUSENTE) { R.sozinho(P); return mudou(); } } if (d > LENTO && feito !== 'l' + P.n) { feito = 'l' + P.n; manda(); }
+    if (w && humanos().length) { var j = acha(w), rap = P.ids.every(function (u) { var h = acha(u); return h && h.bot || P.fora[u]; }) ? .35 : 1; if (j && j.bot) { if (d > { rola: 1700, anda: 1500, palpite: 2200, resposta: 2200, livre: 3600 }[P.f] * rap / VEL) { BOT.joga(P, E.nivel); mudou(); } return; } if (j && !j.on && d > AUSENTE) { R.sozinho(P); return mudou(); } } if (d > LENTO && feito !== 'l' + P.n) { feito = 'l' + P.n; manda(); }
   }, 200);
 
   // ---------- desenho
@@ -63,7 +71,7 @@
   function quadro() {
     var P = E.P, q = P && P.palp, f = P && P.f, s = '', h = ''; if (E.et !== 'jogo' || !q || f === 'rola' || f === 'anda' || f === 'palpite') { if (P && E.et === 'jogo' && P.ult.t === 'errou') s = 'errou'; } else s = 'palpite';
     if (s === 'palpite') {
-      var i = P.ids.indexOf(q.u), or = P.ids.slice(i + 1).concat(P.ids.slice(0, i)); h = '<h2>' + esc(nome(q.u)) + ' desconfia de</h2><div class="tres">' + q.c.map(function (c) { return carta(P.v, c); }).join('') + '</div><div class="resp">' + or.map(function (u, k) { var st = k < q.nao.length ? 'nao' : u === q.quem ? (f === 'resposta' ? 'tem' : 'deu') : f === 'pergunta' && k === q.nao.length ? 'agora' : ''; return '<div class="' + st + '"><b>' + esc(nome(u)) + '</b><em>' + ({ nao: 'Não tem', tem: 'Escolhendo', deu: 'Mostrou', agora: 'Será?' }[st] || '') + '</em></div>'; }).join('') + '</div><p>' + esc(f === 'livre' ? (q.quem ? nome(q.quem) + ' mostrou uma carta em segredo.' : 'Ninguém tem nenhuma dessas cartas!') : f === 'resposta' ? nome(q.quem) + ' escolhe no celular qual carta mostrar.' : 'Alguém tem uma dessas cartas?') + '</p>';
+      var i = P.ids.indexOf(q.u), or = P.ids.slice(i + 1).concat(P.ids.slice(0, i)); h = '<h2>' + esc(nome(q.u)) + ' desconfia de</h2><div class="tres">' + q.c.map(function (c) { return carta(P.v, c); }).join('') + '</div><div class="resp">' + or.map(function (u, k) { var st = k < q.nao.length ? 'nao' : u === q.quem ? (f === 'resposta' ? 'tem' : 'deu') : f === 'pergunta' && k === q.nao.length ? 'agora' : ''; return '<div class="' + st + '"><b>' + esc(nome(u)) + '</b><em>' + ({ nao: 'Não tem', tem: 'Escolhendo', deu: 'Mostrou', agora: 'Será?' }[st] || '') + '</em></div>'; }).join('') + '</div><p>' + esc(f === 'livre' ? (q.quem ? nome(q.quem) + ' mostrou uma carta em segredo.' : 'Ninguém tem nenhuma dessas cartas!') : f === 'resposta' ? nome(q.quem) + ' está escolhendo qual carta mostrar.' : 'Alguém tem uma dessas cartas?') + '</p>';
     } else if (s === 'errou') h = '<h2>' + esc(nome(P.ult.u)) + ' acusou e errou</h2><div class="tres">' + P.ult.c.map(function (c) { return carta(P.v, c); }).join('') + '</div><p>Não foi isso. ' + esc(nome(P.ult.u)) + ' sai da investigação, mas continua mostrando cartas.</p>';
     if (quadro.h !== h) { quadro.h = h; $('quadro').innerHTML = h; $('quadro').hidden = !h; }
   }
@@ -85,7 +93,7 @@
   function aviso() { var m = SOM.mudo(), l = $('liga'); if (l.hidden !== m) return; l.hidden = !m; if (m) l.focus(); else if (!$('menu').hidden) $('menu').focus(); }
   T = Rede.TV({ msg: msg, presenca: presenca, sala: function (c) {
     var v = null, s = Sessao.curto(c), u = new URL('celular.html?sala=' + c, location.href).href, q = qrcode(0, 'M'); q.addData(u); q.make(); $('qr').innerHTML = q.createSvgTag({ cellSize: 4, margin: 0, scalable: true }); $('cod').textContent = $('cod2').textContent = s;
-    try { v = JSON.parse(sessionStorage.getItem('sh_tv')); } catch (e) { } if (v && v.cod === c && Date.now() - v.em < 3 * 3600e3) { E = v; if (E.P) antes = E.P.n; E.js.forEach(function (j) { presenca(j.u, false); }); } desde = Date.now(); window.__joinURL = u; desenha();
+    try { v = JSON.parse(sessionStorage.getItem('sh_tv')); } catch (e) { } if (v && v.cod === c && Date.now() - v.em < 3 * 3600e3) { E = v; if (E.P) antes = E.P.n; E.js.forEach(function (j) { if (!j.bot) presenca(j.u, false); }); } desde = Date.now(); window.__joinURL = u; desenha();
   } });
   window.__sa = { E: function () { return E; }, T: T, muda: mudou }; $('menu').onclick = menu; $('liga').onclick = function () { setTimeout(aviso, 300); }; $('menu').focus(); desenha();
   T.abre().catch(function (e) { $('txt').textContent = 'Não consegui abrir a sala. Confira a internet e recarregue a página.'; console.warn(e); });
