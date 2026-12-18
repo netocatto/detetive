@@ -17,10 +17,9 @@
     return [0, 1, 2].map(function (t) { var l = cs.filter(function (c) { return R.tipo(c) === t && dono[c] === undefined; }), e = l.filter(function (c) { return env[c]; }); return e.length ? e : l; });
   };
   function destino(P, u, loc) {
-    var n = P.dado[0] + P.dado[1], a = R.alcance(P, u, n), quer = loc.map(function (c) { return c - 20; }), aq = P.pos[u].l, ja = Object.keys(a.loc).map(Number), b = ja.filter(function (i) { return quer.indexOf(i) >= 0; }); if (b.length) return { l: sorte(b) };
-    // nenhum local útil ao alcance: anda na direção do mais perto. Se só resta o local onde já está, entra em outro qualquer para poder palpitar
-    var longe = R.alcance(P, u, 99), m = null; quer.forEach(function (i) { var c = longe.loc[i]; if (c && (!m || c.length < m.length)) m = c; }); if (quer.length === 1 && ja.length || !m && ja.length) return { l: sorte(ja) }; if (!m) return null;
-    for (var k = Math.min(n, m.length) - 1; k >= 0; k--) if (a.cel[m[k].join()]) return { c: m[k] }; return null;
+    var a = R.alcance(P, u, R.soma(P.dado)), quer = loc.map(function (c) { return c - 20; }), ja = Object.keys(a.loc).map(Number), b = ja.filter(function (i) { return quer.indexOf(i) >= 0; }), cel = Object.keys(a.cel), m = null, md = 999; if (b.length) return { l: sorte(b) };
+    // já sabe o local: qualquer cômodo serve para palpitar. Senão, para na casa que deixa mais perto de um cômodo útil
+    if (ja.length && (quer.length === 1 || !cel.length)) return { l: sorte(ja) }; quer.forEach(function (i) { var d = R.dist(P.v, i); cel.forEach(function (s) { if (d[s] < md) { md = d[s]; m = s; } }); }); return m ? { c: m.split(',').map(Number) } : null;
   }
   // uma ação do robô que a partida está esperando
   B.joga = function (P, nivel) {

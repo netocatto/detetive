@@ -1,7 +1,7 @@
 (function () {
   var R = REG, $ = function (i) { return document.getElementById(i); }, VEL = window.__veloz || 1, AUSENTE = 15000 / VEL, LENTO = 50000 / VEL;
   // E sobrevive a um recarregar da TV. js = { u, b, nm, w vitórias, on, req, joga }
-  var E = { et: 'sala', js: [], P: null, v: 'hotel', curta: false, nivel: 0, em: 0 }, desde = Date.now(), some = {}, saindo = false, T, antes = 0, vistoN = 0, pinos = {}, passeio = 0, feito = '';
+  var E = { et: 'sala', js: [], P: null, v: 'hotel', curta: false, nivel: 0, nd: 2, calmo: 1, em: 0 }, desde = Date.now(), some = {}, saindo = false, T, antes = 0, vistoN = 0, pinos = {}, passeio = 0, feito = '';
   function guarda() { E.em = Date.now(); E.cod = T.cod; try { sessionStorage.setItem('sh_tv', JSON.stringify(E)); } catch (e) { } }
   function acha(u) { return E.js.filter(function (j) { return j.u === u; })[0]; }
   function nome(u) { var j = acha(u); return j ? j.nm : '?'; }
@@ -14,11 +14,11 @@
   function nc(c) { return R.nome(E.P.v, c); }
   function msgTV() {
     var P = E.P, u = P.ult, q = P.palp, n = nome(u.u);
-    return { comeca: n + ' começa a investigação', rolou: n + ' tirou ' + (P.dado ? P.dado[0] + P.dado[1] : ''), secreta: n + ' usou uma passagem secreta', ficou: n + ' ficou no lugar', andou: u.l === undefined ? n + ' parou no corredor' : n + ' está em: ' + nc(20 + u.l), palpite: n + ' deu um palpite', nao: n + ' não tem nenhuma', tem: n + ' tem e vai mostrar uma carta', ninguem: 'Ninguém tem essas cartas!', mostrou: n + ' mostrou uma carta para ' + nome(u.para), passou: n + ' passou a vez', errou: n + ' acusou e errou' }[u.t] || '';
+    return { comeca: n + ' começa a investigação', rolou: n + ' tirou ' + (P.dado ? R.soma(P.dado) : ''), secreta: n + ' usou uma passagem secreta', ficou: n + ' ficou no lugar', andou: u.l === undefined ? n + ' parou no corredor' : n + ' está em: ' + nc(20 + u.l), palpite: n + ' deu um palpite', nao: n + ' não tem nenhuma', tem: n + ' tem e vai mostrar uma carta', ninguem: 'Ninguém tem essas cartas!', mostrou: n + ' mostrou uma carta para ' + nome(u.para), passou: n + ' passou a vez', errou: n + ' acusou e errou' }[u.t] || '';
   }
   // ---------- o que cada celular vê: só as cartas daquela pessoa e o que é público
   function visao(j) {
-    var P = E.P, a = adm() === j, u = j.u, v = { req: j.req, e: E.et, adm: a, quem: adm() ? adm().nm : '', b: j.b, nm: j.nm, som: SOM.on ? 1 : 0, on: ativos().length, v: E.v, curta: E.curta ? 1 : 0, robos: E.js.filter(function (x) { return x.bot; }).length, nivel: E.nivel || 0 };
+    var P = E.P, a = adm() === j, u = j.u, v = { req: j.req, e: E.et, adm: a, quem: adm() ? adm().nm : '', b: j.b, nm: j.nm, som: SOM.on ? 1 : 0, on: ativos().length, v: E.v, curta: E.curta ? 1 : 0, robos: E.js.filter(function (x) { return x.bot; }).length, nivel: E.nivel || 0, nd: E.nd === 1 ? 1 : 2, calmo: E.calmo === 0 ? 0 : 1 };
     if (E.et === 'sala' || !P) return v; v.v = P.v; v.curta = P.curta ? 1 : 0; v.joga = na(u); v.n = P.n; v.f = P.f; v.vez = nome(R.da_vez(P)); v.msg = msgTV(); v.gente = P.ids.map(function (x) { return [bon(x), nome(x), P.maos[x].length, P.fora[x] ? 1 : 0]; });
     var ix = function (x) { return P.ids.indexOf(x); }; if (E.et === 'fim') { v.venc = nome(P.fim.u); v.eu = P.fim.u === u; v.sol = P.sol; v.sobrou = P.fim.t === 'sobrou'; }
     if (a && lento()) v.lento = nome(R.espera(P)); if (!v.joga) return v;
@@ -47,18 +47,18 @@
   }
   function presenca(u, sim) { var j = acha(u); if (!j) return; clearTimeout(some[u]); if (!sim) some[u] = setTimeout(function () { j.on = false; if (E.et === 'sala' || !na(u)) E.js = E.js.filter(function (x) { return x !== j; }); mudou(); }, 4000); }
   function sala() { E.js = ativos(); E.et = 'sala'; E.P = null; antes = vistoN = 0; }
-  function comeca() { var l = ativos(); if (l.length < R.MIN) return; E.js = l; E.P = R.nova(l.map(function (j) { return j.u; }), E.v, E.curta); E.et = 'jogo'; antes = 0; vistoN = 0; desde = Date.now(); }
+  function comeca() { var l = ativos(); if (l.length < R.MIN) return; E.js = l; E.P = R.nova(l.map(function (j) { return j.u; }), E.v, E.curta, null, E.nd); E.et = 'jogo'; antes = 0; vistoN = 0; desde = Date.now(); }
   function menu() { if (saindo) return; saindo = true; try { sessionStorage.removeItem('sh_tv'); } catch (e) { } T.fecha().then(function () { location.href = '../'; }); }
   function msg(u, b) {
     if (b.a === 'entra') return entra(u, b); var j = acha(u), a = j && adm() === j, P = E.P, jg = P && E.et === 'jogo' && na(u) && b.n === P.n; if (!j) return;       // n: toque repetido ou atrasado não vale
     if (b.a === 'rola' && jg) { if (!R.rola(P, u)) return; } else if (b.a === 'secreta' && jg) { if (!R.secreta(P, u)) return; } else if (b.a === 'anda' && jg) { if (!R.anda(P, u, b.d)) return; } else if (b.a === 'palpite' && jg) { if (!R.palpite(P, u, b.c[0], b.c[1])) return; } else if (b.a === 'mostra' && jg) { if (!R.mostra(P, u, b.c)) return; } else if (b.a === 'termina' && jg) { if (!R.termina(P, u)) return; } else if (b.a === 'acusa' && jg) { if (!R.acusa(P, u, b.c)) return; }
-    else if (!a) return; else if (b.a === 'porele' && lento() && b.n === P.n) R.sozinho(P); else if (b.a === 'comeca' && E.et !== 'jogo') comeca(); else if (b.a === 'v' && E.et !== 'jogo' && CASOS[b.v]) { E.v = b.v; if (E.et === 'fim') sala(); } else if (b.a === 'curta' && E.et !== 'jogo') E.curta = !!b.v; else if (b.a === 'robos' && E.et === 'sala') robos(b.v); else if (b.a === 'nivel' && E.et !== 'jogo') E.nivel = b.v ? 1 : 0; else if (b.a === 'som') SOM.troca(!SOM.on); else if (b.a === 'para') sala(); else if (b.a === 'menu') return menu(); else return; mudou();
+    else if (!a) return; else if (b.a === 'porele' && lento() && b.n === P.n) R.sozinho(P); else if (b.a === 'comeca' && E.et !== 'jogo') comeca(); else if (b.a === 'v' && E.et !== 'jogo' && CASOS[b.v]) { E.v = b.v; if (E.et === 'fim') sala(); } else if (b.a === 'curta' && E.et !== 'jogo') E.curta = !!b.v; else if (b.a === 'robos' && E.et === 'sala') robos(b.v); else if (b.a === 'nd' && E.et !== 'jogo') E.nd = +b.v === 1 ? 1 : 2; else if (b.a === 'calmo') E.calmo = b.v ? 1 : 0; else if (b.a === 'nivel' && E.et !== 'jogo') E.nivel = b.v ? 1 : 0; else if (b.a === 'som') SOM.troca(!SOM.on); else if (b.a === 'para') sala(); else if (b.a === 'menu') return menu(); else return; mudou();
   }
   // a TV faz as perguntas em ordem, uma por vez, e joga por quem sumiu
   setInterval(function () {
-    aviso(); if (!T.cod || E.et !== 'jogo') return; var P = E.P, d = Date.now() - desde, w = R.espera(P);
-    if (P.f === 'pergunta') { if (d > (P.ult.t === 'palpite' ? 2400 : 1100) / VEL) { R.pergunta(P); mudou(); } return; }
-    if (w && humanos().length) { var j = acha(w), rap = P.ids.every(function (u) { var h = acha(u); return h && h.bot || P.fora[u]; }) ? .35 : 1; if (j && j.bot) { if (d > { rola: 1700, anda: 1500, palpite: 2200, resposta: 2200, livre: 3600 }[P.f] * rap / VEL) { BOT.joga(P, E.nivel); mudou(); } return; } if (j && !j.on && d > AUSENTE) { R.sozinho(P); return mudou(); } } if (d > LENTO && feito !== 'l' + P.n) { feito = 'l' + P.n; manda(); }
+    aviso(); if (!T.cod || E.et !== 'jogo') return; var P = E.P, d = Date.now() - desde, w = R.espera(P), rit = E.calmo === 0 ? .45 : 1, ul = P.ult;
+    if (P.f === 'pergunta') { if (d > (P.ult.t === 'palpite' ? 5000 : 2600) * rit / VEL) { R.pergunta(P); mudou(); } return; }
+    if (w && humanos().length) { var j = acha(w), rap = P.ids.every(function (u) { var h = acha(u); return h && h.bot || P.fora[u]; }) ? .35 : 1; if (j && j.bot) { if (d > ({ rola: 2600, anda: 2800, palpite: 2600, resposta: 4000, livre: 7000 }[P.f] + (ul.t === 'errou' ? 5000 : 0)) * rit * rap / VEL + (ul.cam ? ul.cam.length * 290 / VEL : 0)) { BOT.joga(P, E.nivel); mudou(); } return; } if (j && !j.on && d > AUSENTE) { R.sozinho(P); return mudou(); } } if (d > LENTO && feito !== 'l' + P.n) { feito = 'l' + P.n; manda(); }
   }, 200);
 
   // ---------- desenho
@@ -66,7 +66,7 @@
   function pino(u) { if (!pinos[u]) { var e = document.createElement('div'); e.className = 'pino'; e.innerHTML = peao(bon(u)); $('pinos').appendChild(e); pinos[u] = e; } return pinos[u]; }
   function poe(u, p) { var e = pino(u), k = CASOS[E.P.v]; e.style.left = (p[0] / k.W * 100).toFixed(3) + '%'; e.style.top = (p[1] / k.H * 100).toFixed(3) + '%'; e.style.zIndex = Math.round(p[1] * 10); }
   function arruma() { var P = E.P; Object.keys(pinos).forEach(function (u) { if (!P || P.ids.indexOf(u) < 0) { pinos[u].remove(); delete pinos[u]; } }); if (P) P.ids.forEach(function (u) { poe(u, lugar(P, u)); pino(u).classList.toggle('vez', E.et === 'jogo' && R.da_vez(P) === u); pino(u).classList.toggle('fora', !!P.fora[u]); }); }
-  function caminha(u, cam) { var id = ++passeio, i = 0; pino(u).style.zIndex = 400; (function um() { if (id !== passeio || !E.P) return; if (i >= cam.length) { passeio++; return arruma(); } var c = cam[i++]; poe(u, [c[0] + .5, c[1] + .5]); SOM.sfx('passo'); setTimeout(um, 190 / VEL); })(); }
+  function caminha(u, cam) { var id = ++passeio, i = 0; pino(u).style.zIndex = 400; (function um() { if (id !== passeio || !E.P) return; if (i >= cam.length) { passeio++; return arruma(); } var c = cam[i++]; poe(u, [c[0] + .5, c[1] + .5]); SOM.sfx('passo'); setTimeout(um, 290 / VEL); })(); }
   function dado(n) { var p = { 1: [[5, 5]], 2: [[3, 3], [7, 7]], 3: [[2.6, 2.6], [5, 5], [7.4, 7.4]], 4: [[3, 3], [7, 3], [3, 7], [7, 7]], 5: [[2.8, 2.8], [7.2, 2.8], [5, 5], [2.8, 7.2], [7.2, 7.2]], 6: [[3, 2.6], [3, 5], [3, 7.4], [7, 2.6], [7, 5], [7, 7.4]] }[n] || []; return '<svg class="dado" viewBox="0 0 10 10"><defs><radialGradient id="osso" cx=".35" cy=".3"><stop offset="0" stop-color="#f7ecd2"/><stop offset="1" stop-color="#c5ad7c"/></radialGradient></defs><rect x=".3" y=".3" width="9.4" height="9.4" rx="2" fill="url(#osso)"/>' + p.map(function (q) { return '<circle cx="' + q[0] + '" cy="' + q[1] + '" r=".95" fill="#2a130d"/>'; }).join('') + '</svg>'; }
   function quadro() {
     var P = E.P, q = P && P.palp, f = P && P.f, s = '', h = ''; if (E.et !== 'jogo' || !q || f === 'rola' || f === 'anda' || f === 'palpite') { if (P && E.et === 'jogo' && P.ult.t === 'errou') s = 'errou'; } else s = 'palpite';
@@ -79,11 +79,11 @@
     var P = E.P, sl = E.et === 'sala', fim = E.et === 'fim', v = P ? P.v : E.v, k = CASOS[v], a = adm(); $('tela').className = v + ' ' + E.et; if (ultV !== v) { ultV = v; $('mapa').innerHTML = tabuleiro(v); R.cartas(false).forEach(function (c) { new Image().src = imagem(v, c); }); Object.keys(pinos).forEach(function (u) { pinos[u].remove(); delete pinos[u]; }); }
     if (P && P.n !== vistoN) {
       var u = P.ult, novo = vistoN > 0; vistoN = P.n; if (novo) { if (u.t === 'rolou') SOM.sfx('dado'); if (u.t === 'secreta') SOM.sfx('secreta'); if (u.t === 'palpite') SOM.sfx('palpite'); if (u.t === 'nao') SOM.sfx('nao'); if (u.t === 'mostrou') SOM.sfx('mostra'); if (u.t === 'ninguem') SOM.sfx('ninguem'); if (u.t === 'errou') SOM.sfx('errou'); if (fim) SOM.sfx('acertou'); }
-      if (novo && u.t === 'andou' && u.cam.length) { arruma(); var h0 = u.cam[0]; poe(u.u, [h0[0] + .5, h0[1] + .5]); caminha(u.u, u.cam); } else { passeio++; arruma(); } if (u.t === 'rolou') { $('dados').innerHTML = dado(P.dado[0]) + dado(P.dado[1]); $('dados').className = ''; void $('dados').offsetWidth; $('dados').className = 'gira'; }
+      if (novo && u.t === 'andou' && u.cam.length) { arruma(); var h0 = u.cam[0]; poe(u.u, [h0[0] + .5, h0[1] + .5]); caminha(u.u, u.cam); } else { passeio++; arruma(); } if (u.t === 'rolou') { $('dados').innerHTML = P.dado.map(dado).join(''); $('dados').className = ''; void $('dados').offsetWidth; $('dados').className = 'gira'; }
     } else if (!P) arruma();
     quadro(); $('lado').hidden = sl || fim; $('entra').hidden = !sl; $('final').hidden = !fim; $('menu').hidden = E.et === 'jogo';
     if (E.et === 'jogo') {
-      var z = R.da_vez(P); $('vez').innerHTML = 'Vez de<b>' + esc(nome(z)) + '</b>'; $('dados').hidden = !P.dado; if (P.dado && !$('dados').innerHTML) $('dados').innerHTML = dado(P.dado[0]) + dado(P.dado[1]); $('msg').textContent = msgTV();
+      var z = R.da_vez(P); $('vez').innerHTML = 'Vez de<b>' + esc(nome(z)) + '</b>'; $('dados').hidden = !P.dado; if (P.dado && !$('dados').innerHTML) $('dados').innerHTML = P.dado.map(dado).join(''); $('msg').textContent = msgTV();
       $('gente').innerHTML = P.ids.map(function (u, i) { var j = acha(u); return '<li class="' + (i === P.vez ? 'vez' : '') + (P.fora[u] ? ' fora' : '') + (j && !j.on ? ' off' : '') + '">' + ponto(bon(u)) + '<span>' + esc(nome(u)) + '</span><em>' + (P.fora[u] ? 'fora' : P.maos[u].length) + '</em></li>'; }).join('');
     }
     if (sl) { var n = E.js.length; $('tit').textContent = k.titulo; $('hist').textContent = k.historia; $('txt').textContent = !n ? 'Aponte a câmera do celular para o código.' : n < R.MIN ? (R.MIN - n === 1 ? 'Falta 1 pessoa.' : 'Faltam ' + (R.MIN - n) + ' pessoas.') : a.nm + ' escolhe o caso e começa pelo celular.'; $('turma').innerHTML = E.js.map(function (j) { return '<div>' + peao(j.b) + '<span>' + esc(j.nm) + (j.w ? ' <small>' + j.w + (j.w > 1 ? ' casos' : ' caso') + '</small>' : '') + '</span></div>'; }).join(''); }
@@ -96,7 +96,7 @@
     try { v = JSON.parse(sessionStorage.getItem('sh_tv')); } catch (e) { } if (v && v.cod === c && Date.now() - v.em < 3 * 3600e3) { E = v; if (E.P) antes = E.P.n; E.js.forEach(function (j) { if (!j.bot) presenca(j.u, false); }); } desde = Date.now(); window.__joinURL = u; desenha();
   } });
   // a TV pode ter guardado uma página antiga: na sala de espera, confere a versão publicada e recarrega uma vez
-  var VERSAO = '5'; function confere() { var x = new XMLHttpRequest(); x.open('GET', 'versao.txt?' + Date.now()); x.onload = function () { var n = x.responseText.trim(); if (x.status !== 200 || !/^\d+$/.test(n) || +n <= +VERSAO || E.et !== 'sala' || new URLSearchParams(location.search).get('v') === n) return; location.replace('?v=' + n); }; x.send(); } confere(); setInterval(function () { if (E.et === 'sala') confere(); }, 60000);
+  var VERSAO = '6'; function confere() { var x = new XMLHttpRequest(); x.open('GET', 'versao.txt?' + Date.now()); x.onload = function () { var n = x.responseText.trim(); if (x.status !== 200 || !/^\d+$/.test(n) || +n <= +VERSAO || E.et !== 'sala' || new URLSearchParams(location.search).get('v') === n) return; location.replace('?v=' + n); }; x.send(); } confere(); setInterval(function () { if (E.et === 'sala') confere(); }, 60000);
   window.__sa = { E: function () { return E; }, T: T, muda: mudou }; $('menu').onclick = menu; $('liga').onclick = function () { setTimeout(aviso, 300); }; $('menu').focus(); desenha();
   T.abre().catch(function (e) { $('txt').textContent = 'Não consegui abrir a sala. Confira a internet e recarregue a página.'; console.warn(e); });
 })();
