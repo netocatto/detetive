@@ -8,7 +8,7 @@
   G.figura = function (v, c) { return '<i class="fg t' + REG.tipo(c) + '" style="background-image:url(' + imagem(v, c) + ')"></i>'; };
   G.carta = function (v, c) { return '<span class="cta">' + figura(v, c) + '<b>' + esc(REG.nome(v, c)) + '</b></span>'; };
   G.tabuleiro = function (v) {
-    var k = CASOS[v]; return '<div class="tab" style="background-image:url(img/' + v + '.webp?v=2)">' + k.loc.map(function (l, i) { return '<b style="left:' + ((l[3] + .16) / k.W * 100).toFixed(3) + '%;top:' + ((l[4] + l[6] - .16) / k.H * 100).toFixed(3) + '%">' + l[0] + (REG.passagem(v, i) >= 0 ? '<svg viewBox="0 0 20 20" aria-label="Passagem secreta"><path d="M2 17h4v-4h4V9h4V5h4" fill="none" stroke="currentColor" stroke-width="2.400" stroke-linejoin="round" stroke-linecap="round"/></svg>' : '') + '</b>'; }).join('') + '</div>';
+    var k = CASOS[v]; return '<div class="tab" style="background-image:url(img/' + v + '.webp?v=2)">' + k.loc.map(function (l, i) { return '<b class="' + (l[5] < 6 && l[0].length > 14 ? 'l' : '') + '" style="left:' + ((l[3] + .16) / k.W * 100).toFixed(3) + '%;top:' + ((l[4] + l[6] - .16) / k.H * 100).toFixed(3) + '%">' + l[0] + (REG.passagem(v, i) >= 0 ? '<svg viewBox="0 0 20 20" aria-label="Passagem secreta"><path d="M2 17h4v-4h4V9h4V5h4" fill="none" stroke="currentColor" stroke-width="2.400" stroke-linejoin="round" stroke-linecap="round"/></svg>' : '') + '</b>'; }).join('') + '</div>';
   };
   // onde a base do peão encosta no chão, em casas. Dentro de um local, lado a lado
   G.lugar = function (P, u) {
